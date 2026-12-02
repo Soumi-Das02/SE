@@ -1,33 +1,22 @@
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from typing import Any, Dict, Optional
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from backend.auth import require_roles
-from backend.database import get_db
-from backend.models import (
-    BillingMaster,
-    OrderItems,
-    OrderMaster,
-    PatientMaster,
-    TestCatalog,
-    UserMaster,
-)
-from backend.schemas import DashboardOut, RevenueByDate, StatusCount, TopTestCount
-
-router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
+from core.auth import ServiceError, require_roles
+from core.models import BillingMaster, OrderItems, OrderMaster, PatientMaster, TestCatalog
 
 
-@router.get("", response_model=DashboardOut)
 def get_dashboard_metrics(
-    start_date: Optional[date] = Query(default=None),
-    end_date: Optional[date] = Query(default=None),
-    db: Session = Depends(get_db),
-    _user: UserMaster = Depends(require_roles("Admin")),
-):
-    """Return KPI metrics and chart datasets filtered by date range."""
+    db: Session,
+    current_user: Any,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+) -> Dict[str, Any]:
+    """Return KPI metrics and chart datasets filtered by date range (Admin only)."""
+    require_roles(db, current_user, "Admin", target="dashboard:view")
+
     today = date.today()
     if end_date is None:
         end_date = today
@@ -35,10 +24,7 @@ def get_dashboard_metrics(
         start_date = end_date - timedelta(days=29)
 
     if start_date > end_date:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid date range: start date cannot be after end date.",
-        )
+        raise ServiceError(400, "Invalid date range: start date cannot be after end date.")
 
     range_start = datetime.combine(start_date, time.min)
     range_end = datetime.combine(end_date, time.max)
@@ -75,7 +61,7 @@ def get_dashboard_metrics(
     status_counts = defaultdict(int)
     for o in orders_in_range_rows:
         status_counts[o.status] += 1
-    orders_by_status = [StatusCount(status=k, count=v) for k, v in status_counts.items()]
+    orders_by_status = [{"status": k, "count": v} for k, v in status_counts.items()]
 
     invoices_in_range = (
         db.query(BillingMaster)
@@ -95,7 +81,7 @@ def get_dashboard_metrics(
         day_str = inv.invoice_date.strftime("%Y-%m-%d")
         rev_by_day[day_str] = round(rev_by_day[day_str] + inv.amount_paid, 2)
     revenue_by_date = [
-        RevenueByDate(date=d, revenue=rev_by_day[d]) for d in sorted(rev_by_day.keys())
+        {"date": d, "revenue": rev_by_day[d]} for d in sorted(rev_by_day.keys())
     ]
 
     top_tests_rows = (
@@ -112,15 +98,15 @@ def get_dashboard_metrics(
         .limit(10)
         .all()
     )
-    most_ordered_tests = [TopTestCount(test_name=name, count=cnt) for name, cnt in top_tests_rows]
+    most_ordered_tests = [{"test_name": name, "count": cnt} for name, cnt in top_tests_rows]
 
-    return DashboardOut(
-        total_patients=total_patients,
-        orders_today=orders_today,
-        pending_results=pending_results,
-        revenue_collected=revenue_collected,
-        orders_in_range=len(orders_in_range_rows),
-        orders_by_status=orders_by_status,
-        revenue_by_date=revenue_by_date,
-        most_ordered_tests=most_ordered_tests,
-    )
+    return {
+        "total_patients": total_patients,
+        "orders_today": orders_today,
+        "pending_results": pending_results,
+        "revenue_collected": revenue_collected,
+        "orders_in_range": len(orders_in_range_rows),
+        "orders_by_status": orders_by_status,
+        "revenue_by_date": revenue_by_date,
+        "most_ordered_tests": most_ordered_tests,
+    }

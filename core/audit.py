@@ -2,8 +2,8 @@ from datetime import datetime
 from typing import Optional
 from sqlalchemy.orm import Session
 
-from backend.database import SessionLocal
-from backend.models import AuditLog, UserMaster
+from core.database import open_session
+from core.models import AuditLog, UserMaster
 
 
 def _build_audit_entry(
@@ -68,7 +68,7 @@ def commit_standalone_audit(
     username_override: Optional[str] = None,
 ) -> None:
     """Persist an audit entry in its own isolated transaction (for failed/denied events)."""
-    standalone_db = SessionLocal()
+    standalone_db = open_session()
     try:
         entry = _build_audit_entry(
             user=user,

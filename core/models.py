@@ -2,7 +2,7 @@ from datetime import datetime
 from sqlalchemy import Boolean, Column, Date, DateTime, Float, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
 
-from backend.database import Base
+from core.database import Base
 
 
 class UserMaster(Base):

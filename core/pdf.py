@@ -33,7 +33,7 @@ def _header_block(title: str, subtitle: str) -> list:
         leading=12,
     )
     banner_data = [[
-        Paragraph(f"<b>MedLab Diagnostics &amp; Pathology</b>", title_style),
+        Paragraph("<b>MedLab Diagnostics &amp; Pathology</b>", title_style),
     ], [
         Paragraph(f"{title} &bull; {subtitle}", sub_style),
     ]]

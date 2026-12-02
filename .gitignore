@@ -1,4 +1,5 @@
 __pycache__/
+*.pyc
 *.py[cod]
 *$py.class
 .venv/
@@ -7,3 +8,5 @@ venv/
 *.sqlite
 *.sqlite3
 .pytest_cache/
+.streamlit/secrets.toml
+.env

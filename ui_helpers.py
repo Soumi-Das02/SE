@@ -1,6 +1,8 @@
 from typing import Iterable, Tuple
 import streamlit as st
 
+from core.database import ensure_db_ready
+
 
 def inject_custom_css() -> None:
     """Apply clean medical/teal styling and typography across all pages."""
@@ -162,13 +164,14 @@ def show_flash(key: str) -> None:
         st.success(msg)
 
 
-def require_auth(allowed_roles: Iterable[str]) -> Tuple[str, dict]:
-    """Ensure the user is authenticated and authorized for the current page."""
+def require_auth(allowed_roles: Iterable[str]) -> Tuple[dict, dict]:
+    """Ensure DB is initialized and user is signed in with an allowed role."""
+    ensure_db_ready()
     inject_custom_css()
-    token = st.session_state.get("token")
     user = st.session_state.get("user")
 
-    if not token or not user:
+    if not user or not user.get("user_id"):
+        inject_logged_out_sidebar_css()
         st.error("Authentication required. Please sign in from the main login page.")
         st.stop()
 
@@ -179,7 +182,7 @@ def require_auth(allowed_roles: Iterable[str]) -> Tuple[str, dict]:
         )
         st.stop()
 
-    return token, user
+    return user, user
 
 
 def style_flag(val: str) -> str:

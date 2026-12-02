@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 
-from backend.auth import hash_password
-from backend.models import (
+from core.auth import hash_password
+from core.models import (
     BillingMaster,
     DoctorMaster,
     OrderItems,
@@ -16,57 +16,33 @@ from backend.models import (
 
 
 def seed_database(db: Session) -> None:
-    """Populate initial patients, users, test catalog, doctors, and sample orders if empty."""
+    """Populate initial patients, users, test catalog, doctor, and sample orders if DB is empty."""
     if db.query(UserMaster).first() is not None:
         return
 
-    # 1. Seed 5 Patients first (so Patient users can reference Patient_Master)
+    # 1. Seed 2 Patients linked to Patient portal accounts
     patients = [
         PatientMaster(
             patient_id="PAT-0001",
-            name="Aarav Mehta",
-            age=34,
-            gender="Male",
-            phone="9876543210",
-            address="14 MG Road, Bengaluru",
+            name="Soumi Das",
+            age=26,
+            gender="Female",
+            phone="9830012345",
+            address="12 Lake Gardens, Kolkata",
         ),
         PatientMaster(
             patient_id="PAT-0002",
-            name="Sneha Iyer",
-            age=28,
-            gender="Female",
-            phone="9823456789",
-            address="22 Park Street, Kolkata",
-        ),
-        PatientMaster(
-            patient_id="PAT-0003",
-            name="Rajesh Verma",
-            age=52,
+            name="Aniket Singh",
+            age=30,
             gender="Male",
-            phone="9911223344",
-            address="88 Civil Lines, Jaipur",
-        ),
-        PatientMaster(
-            patient_id="PAT-0004",
-            name="Meera Deshmukh",
-            age=45,
-            gender="Female",
-            phone="9765432109",
-            address="5 FC Road, Pune",
-        ),
-        PatientMaster(
-            patient_id="PAT-0005",
-            name="Kabir Malhotra",
-            age=61,
-            gender="Male",
-            phone="9810011223",
-            address="103 Sector 18, Noida",
+            phone="9830067890",
+            address="45 Salt Lake Sector V, Kolkata",
         ),
     ]
     db.add_all(patients)
     db.flush()
 
-    # 2. Seed Users (staff + Patient portal demo accounts)
+    # 2. Seed Users (staff + Patient portal accounts)
     users = [
         UserMaster(
             name="System Administrator",
@@ -85,7 +61,7 @@ def seed_database(db: Session) -> None:
             patient_id=None,
         ),
         UserMaster(
-            name="Dr. Ananya Sharma",
+            name="Dr. Radhika Tiwari",
             username="doctor",
             password_hash=hash_password("doctor123"),
             role="Doctor",
@@ -93,28 +69,20 @@ def seed_database(db: Session) -> None:
             patient_id=None,
         ),
         UserMaster(
-            name="Aarav Mehta",
-            username="patient1",
-            password_hash=hash_password("patient123"),
+            name="Soumi Das",
+            username="soumidas",
+            password_hash=hash_password("soumi0209"),
             role="Patient",
             status="Active",
             patient_id="PAT-0001",
         ),
         UserMaster(
-            name="Sneha Iyer",
-            username="patient2",
-            password_hash=hash_password("patient123"),
+            name="Aniket Singh",
+            username="aniketsingh",
+            password_hash=hash_password("singh1204"),
             role="Patient",
             status="Active",
             patient_id="PAT-0002",
-        ),
-        UserMaster(
-            name="Rajesh Verma",
-            username="patient3",
-            password_hash=hash_password("patient123"),
-            role="Patient",
-            status="Active",
-            patient_id="PAT-0003",
         ),
     ]
     db.add_all(users)
@@ -156,37 +124,24 @@ def seed_database(db: Session) -> None:
         tests[tid] = t
         db.add(t)
 
-    # 4. Seed 3 Referring Doctors
-    doctors = [
+    # 4. Seed 1 Referring Doctor
+    db.add(
         DoctorMaster(
             doctor_id="DOC-0001",
-            name="Dr. Vikram Rao",
-            specialization="Internal Medicine",
-            phone="9845012345",
-        ),
-        DoctorMaster(
-            doctor_id="DOC-0002",
-            name="Dr. Nandini Bose",
-            specialization="Endocrinology",
-            phone="9830098765",
-        ),
-        DoctorMaster(
-            doctor_id="DOC-0003",
-            name="Dr. Suresh Menon",
-            specialization="Cardiology",
-            phone="9847055667",
-        ),
-    ]
-    db.add_all(doctors)
+            name="Dr. Radhika Tiwari",
+            specialization="Pathology",
+            phone="9830011223",
+        )
+    )
     db.flush()
 
     now = datetime.now()
 
-    # 5. Seed Orders across all workflow statuses (with auto-created invoices)
-    # ORD-0001 (PAT-0001 / patient1): Completed (2 days ago) - Approved results & Paid invoice
+    # 5. Seed 5 Orders across PAT-0001 and PAT-0002 covering every workflow stage
+    # ORD-0001 (PAT-0001 Soumi Das): Completed (3 days ago) - Approved results & Paid invoice (UPI)
     o1_tests = ["TST-0001", "TST-0004", "TST-0007"]
     o1_cost = sum(tests[t].price for t in o1_tests)
-    o1_date = now - timedelta(days=2)
+    o1_date = now - timedelta(days=3)
     db.add(
         OrderMaster(
             order_id="ORD-0001",
@@ -215,7 +170,7 @@ def seed_database(db: Session) -> None:
                 sample_id="SMP-0001",
                 order_id="ORD-0001",
                 test_id="TST-0001",
-                result_value=14.2,
+                result_value=13.8,
                 flag="Normal",
                 approval_status="Approved",
                 approved_by=doctor_user.user_id,
@@ -226,7 +181,7 @@ def seed_database(db: Session) -> None:
                 sample_id="SMP-0001",
                 order_id="ORD-0001",
                 test_id="TST-0004",
-                result_value=118.0,
+                result_value=112.0,
                 flag="High",
                 approval_status="Approved",
                 approved_by=doctor_user.user_id,
@@ -237,7 +192,7 @@ def seed_database(db: Session) -> None:
                 sample_id="SMP-0001",
                 order_id="ORD-0001",
                 test_id="TST-0007",
-                result_value=185.0,
+                result_value=182.0,
                 flag="Normal",
                 approval_status="Approved",
                 approved_by=doctor_user.user_id,
@@ -257,15 +212,15 @@ def seed_database(db: Session) -> None:
         )
     )
 
-    # ORD-0002 (PAT-0002 / patient2): Approved (1 day ago) - Approved results & Partial invoice
+    # ORD-0002 (PAT-0002 Aniket Singh): Approved (2 days ago) - Approved results & Partially paid invoice
     o2_tests = ["TST-0006", "TST-0015"]
     o2_cost = sum(tests[t].price for t in o2_tests)
-    o2_date = now - timedelta(days=1)
+    o2_date = now - timedelta(days=2)
     db.add(
         OrderMaster(
             order_id="ORD-0002",
             patient_id="PAT-0002",
-            doctor_id="DOC-0002",
+            doctor_id="DOC-0001",
             order_date=o2_date,
             total_cost=o2_cost,
             status="Approved",
@@ -289,7 +244,7 @@ def seed_database(db: Session) -> None:
                 sample_id="SMP-0002",
                 order_id="ORD-0002",
                 test_id="TST-0006",
-                result_value=6.4,
+                result_value=6.2,
                 flag="High",
                 approval_status="Approved",
                 approved_by=doctor_user.user_id,
@@ -300,7 +255,7 @@ def seed_database(db: Session) -> None:
                 sample_id="SMP-0002",
                 order_id="ORD-0002",
                 test_id="TST-0015",
-                result_value=2.1,
+                result_value=2.3,
                 flag="Normal",
                 approval_status="Approved",
                 approved_by=doctor_user.user_id,
@@ -320,15 +275,15 @@ def seed_database(db: Session) -> None:
         )
     )
 
-    # ORD-0003 (PAT-0003 / patient3): Results Entered (today) - Pending approval & Unpaid invoice
+    # ORD-0003 (PAT-0001 Soumi Das): Results Entered (1 day ago) - Pending approval & Unpaid invoice
     o3_tests = ["TST-0011", "TST-0012", "TST-0017"]
     o3_cost = sum(tests[t].price for t in o3_tests)
-    o3_date = now - timedelta(hours=3)
+    o3_date = now - timedelta(days=1)
     db.add(
         OrderMaster(
             order_id="ORD-0003",
-            patient_id="PAT-0003",
-            doctor_id="DOC-0003",
+            patient_id="PAT-0001",
+            doctor_id="DOC-0001",
             order_date=o3_date,
             total_cost=o3_cost,
             status="Results Entered",
@@ -352,7 +307,7 @@ def seed_database(db: Session) -> None:
                 sample_id="SMP-0003",
                 order_id="ORD-0003",
                 test_id="TST-0011",
-                result_value=1.1,
+                result_value=1.0,
                 flag="Normal",
                 approval_status="Pending",
             ),
@@ -388,14 +343,14 @@ def seed_database(db: Session) -> None:
         )
     )
 
-    # ORD-0004: Sample Collected (today) - Unpaid invoice
+    # ORD-0004 (PAT-0002 Aniket Singh): Sample Collected (today) - Unpaid invoice
     o4_tests = ["TST-0001", "TST-0002", "TST-0013"]
     o4_cost = sum(tests[t].price for t in o4_tests)
-    o4_date = now - timedelta(hours=2)
+    o4_date = now - timedelta(hours=5)
     db.add(
         OrderMaster(
             order_id="ORD-0004",
-            patient_id="PAT-0004",
+            patient_id="PAT-0002",
             doctor_id="DOC-0001",
             order_date=o4_date,
             total_cost=o4_cost,
@@ -425,15 +380,15 @@ def seed_database(db: Session) -> None:
         )
     )
 
-    # ORD-0005: Ordered (today) - Unpaid invoice
+    # ORD-0005 (PAT-0001 Soumi Das): Newly Ordered (today) - Unpaid invoice
     o5_tests = ["TST-0004", "TST-0016"]
     o5_cost = sum(tests[t].price for t in o5_tests)
     o5_date = now - timedelta(minutes=30)
     db.add(
         OrderMaster(
             order_id="ORD-0005",
-            patient_id="PAT-0005",
-            doctor_id=None,
+            patient_id="PAT-0001",
+            doctor_id="DOC-0001",
             order_date=o5_date,
             total_cost=o5_cost,
             status="Ordered",

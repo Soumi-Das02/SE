@@ -1,17 +1,18 @@
 import streamlit as st
 
-from api_client import APIError, login, register
+from api_client import APIError, login, logout, register
+from core.database import ensure_db_ready
 from ui_helpers import inject_custom_css, inject_logged_out_sidebar_css
 
-token = st.session_state.get("token")
 user = st.session_state.get("user")
 
 st.set_page_config(
     page_title="MedLab Diagnostics | Lab Management System",
     layout="wide",
-    initial_sidebar_state="expanded" if (token and user) else "collapsed",
+    initial_sidebar_state="expanded" if user else "collapsed",
 )
 
+ensure_db_ready()
 inject_custom_css()
 
 ROLE_PAGES = {
@@ -82,13 +83,16 @@ def render_login_page() -> None:
                     try:
                         data = login(username.strip(), password)
                         _clear_booking_session_state()
-                        st.session_state["token"] = data["access_token"]
                         st.session_state["user"] = data["user"]
                         st.success(f"Welcome, {data['user']['name']}!")
                         st.rerun()
                     except APIError as err:
                         st.error(err.message)
 
+            st.caption(
+                "Demo credentials — Admin: admin / admin123 | Lab Tech: tech / tech123 | "
+                "Doctor: doctor / doctor123 | Patients: soumidas / soumi0209, aniketsingh / singh1204"
+            )
             with st.expander("Default Demo Accounts (Seeded)", expanded=True):
                 st.markdown(
                     """
@@ -97,7 +101,7 @@ def render_login_page() -> None:
                     | **Admin** | `admin` | `admin123` | All modules (including Billing & Admin Dashboard) |
                     | **Lab Technician** | `tech` | `tech123` | Patients (view/register), Orders, Samples, Result Entry |
                     | **Doctor** | `doctor` | `doctor123` | Results view, Approve/Reject, Report PDF |
-                    | **Patient** | `patient1` / `patient2` / `patient3` | `patient123` | Patient Portal (My Dashboard, My Results, My Invoices) |
+                    | **Patient** | `soumidas` / `aniketsingh` | `soumi0209` / `singh1204` | Patient Portal (`PAT-0001`, `PAT-0002`) |
 
                     *New patients can create their own Patient Portal account using the **Register** tab.*
                     """
@@ -158,7 +162,6 @@ def render_login_page() -> None:
                             }
                         )
                         _clear_booking_session_state()
-                        st.session_state["token"] = data["access_token"]
                         st.session_state["user"] = data["user"]
                         st.success(f"Account created! Welcome, {data['user']['name']}.")
                         st.rerun()
@@ -166,7 +169,7 @@ def render_login_page() -> None:
                         st.error(err.message)
 
 
-if not token or not user:
+if not user or not user.get("user_id"):
     inject_logged_out_sidebar_css()
     pg = st.navigation([st.Page(render_login_page, title="Sign In / Register")])
     pg.run()
@@ -176,6 +179,7 @@ else:
     if not pages:
         st.error(f"Unknown role '{role}'. Please log out and sign in again.")
         if st.button("Logout"):
+            logout(user)
             st.session_state.clear()
             st.rerun()
         st.stop()
@@ -193,6 +197,7 @@ else:
             unsafe_allow_html=True,
         )
         if st.button("Logout", width="stretch"):
+            logout(user)
             st.session_state.clear()
             st.rerun()
         st.divider()
