@@ -2,19 +2,20 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from api_client import APIError, get_portal_dashboard, get_portal_me
+from api_client import APIError, get_portal_dashboard, get_portal_me, page_session
 from ui_helpers import render_page_header, require_auth
 
 token, user = require_auth(["Patient"])
 
 render_page_header("My Dashboard")
 
-try:
-    profile = get_portal_me(token)
-    dash = get_portal_dashboard(token)
-except APIError as err:
-    st.error(err.message)
-    st.stop()
+with page_session():
+    try:
+        profile = get_portal_me(token)
+        dash = get_portal_dashboard(token)
+    except APIError as err:
+        st.error(err.message)
+        st.stop()
 
 st.caption(
     f"Patient ID: **{profile['patient_id']}** • {profile['name']} "

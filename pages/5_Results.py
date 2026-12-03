@@ -7,6 +7,7 @@ from api_client import (
     enter_results,
     get_orders,
     get_results,
+    page_session,
     review_order_results,
 )
 from ui_helpers import render_page_header, require_auth, set_flash, show_flash
@@ -40,12 +41,13 @@ def _style_approval(val: str) -> str:
     return ""
 
 
-try:
-    orders = get_orders(token)
-    results = get_results(token)
-except APIError as err:
-    st.error(err.message)
-    orders, results = [], []
+with page_session():
+    try:
+        orders = get_orders(token)
+        results = get_results(token)
+    except APIError as err:
+        st.error(err.message)
+        orders, results = [], []
 
 # ---- 1. Result Entry (Lab Technician & Admin) ----
 if can_enter:

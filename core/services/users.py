@@ -3,7 +3,13 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from core.audit import log_action
-from core.auth import ServiceError, hash_password, require_roles, serialize_user_dict
+from core.auth import (
+    ServiceError,
+    hash_password,
+    invalidate_user_cache,
+    require_roles,
+    serialize_user_dict,
+)
 from core.models import UserMaster
 from core.validators import (
     StaffUserCreate,
@@ -117,6 +123,7 @@ def update_user_status(
     )
     db.commit()
     db.refresh(target)
+    invalidate_user_cache(target.user_id)
     return serialize_user_dict(target)
 
 
@@ -146,4 +153,5 @@ def reset_user_password(
     )
     db.commit()
     db.refresh(target)
+    invalidate_user_cache(target.user_id)
     return serialize_user_dict(target)

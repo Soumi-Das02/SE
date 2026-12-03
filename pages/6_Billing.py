@@ -7,6 +7,7 @@ from api_client import (
     download_invoice_pdf,
     get_invoices,
     get_orders,
+    page_session,
     record_payment,
 )
 from ui_helpers import render_page_header, require_auth, set_flash, show_flash
@@ -16,12 +17,13 @@ token, user = require_auth(["Admin"])
 render_page_header("Billing & Payments")
 show_flash("billing")
 
-try:
-    orders = get_orders(token)
-    invoices = get_invoices(token)
-except APIError as err:
-    st.error(err.message)
-    orders, invoices = [], []
+with page_session():
+    try:
+        orders = get_orders(token)
+        invoices = get_invoices(token)
+    except APIError as err:
+        st.error(err.message)
+        orders, invoices = [], []
 
 invoiced_order_ids = {inv["order_id"] for inv in invoices}
 

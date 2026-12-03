@@ -4,8 +4,11 @@ from sqlalchemy.orm import Session
 
 from core.audit import commit_standalone_audit, log_action
 from core.auth import (
+    ActiveUser,
     ServiceError,
+    cache_active_user,
     hash_password,
+    invalidate_user_cache,
     resolve_active_user,
     serialize_user_dict,
     verify_password,
@@ -57,6 +60,7 @@ def login(db: Session, username: str, password: str) -> Dict[str, Any]:
         success=True,
     )
     db.commit()
+    cache_active_user(db, user)
     return {"user": serialize_user_dict(user)}
 
 
@@ -113,6 +117,7 @@ def register(db: Session, payload: Dict[str, Any]) -> Dict[str, Any]:
         db.rollback()
         raise
 
+    cache_active_user(db, user)
     return {"user": serialize_user_dict(user)}
 
 
@@ -122,11 +127,12 @@ def logout(db: Session, current_user: Any) -> None:
         return
     user_id = (
         current_user.user_id
-        if isinstance(current_user, UserMaster)
+        if isinstance(current_user, (UserMaster, ActiveUser))
         else (current_user.get("user_id") if isinstance(current_user, dict) else None)
     )
     if not user_id:
         return
+    invalidate_user_cache(int(user_id))
     user = db.query(UserMaster).filter(UserMaster.user_id == int(user_id)).first()
     if user:
         log_action(

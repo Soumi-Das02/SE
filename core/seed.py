@@ -17,7 +17,7 @@ from core.models import (
 
 def seed_database(db: Session) -> None:
     """Populate initial patients, users, test catalog, doctor, and sample orders if DB is empty."""
-    if db.query(UserMaster).first() is not None:
+    if db.query(UserMaster.user_id).limit(1).first() is not None:
         return
 
     # 1. Seed 2 Patients linked to Patient portal accounts

@@ -1,12 +1,12 @@
 # Medical Laboratory Management System
 
-A single-process **Streamlit + SQLite** web application built for a college Software Engineering project using **SQLAlchemy ORM**, **Pydantic v2**, **bcrypt RBAC**, **ReportLab PDF generation**, **Plotly**, and **Pandas**, ready for deployment on **Streamlit Community Cloud**.
+A single-process **Streamlit + Neon PostgreSQL** web application built for a college Software Engineering project using **SQLAlchemy 2.x ORM**, **psycopg2**, **Pydantic v2**, **bcrypt RBAC**, **ReportLab PDF generation**, **Plotly**, and **Pandas**, ready for deployment on **Streamlit Community Cloud**.
 
 ---
 
 ## Architecture Overview
 
-- **Single-Process Architecture**: Runs completely inside Streamlit (`app.py`) with direct Python service calls (`core/services/`) backed by a local SQLite database (`lab_management.db`, overridable via `LAB_DB_PATH`). No separate API server, HTTP layer, or JWT tokens are needed.
+- **Single-Process Architecture**: Runs completely inside Streamlit (`app.py`) with direct Python service calls (`core/services/`) backed by **Neon serverless PostgreSQL** (`DATABASE_URL`, with optional unpooled `DATABASE_URL_DIRECT` for DDL/migrations).
 - **Session & Role-Based Access Control (RBAC)**: Passwords are verified against `bcrypt` hashes, the signed-in user record (`user_id`, `username`, `name`, `role`, `patient_id`) is stored in `st.session_state`, and every service function enforces server-side role checks and object-level patient isolation (`patient_id`).
 
 | Role | Access Scope |
@@ -23,21 +23,24 @@ A single-process **Streamlit + SQLite** web application built for a college Soft
 ```text
 lab-management/
 ├── .streamlit/
-│   └── config.toml         # Teal medical theme configuration
-├── app.py                  # Streamlit entrypoint (Sign In, Self-Registration, role navigation)
-├── api_client.py           # Service facade keeping clean session management & APIError mapping
-├── ui_helpers.py           # Auth guards, DB init trigger, theme CSS, flash notifications
+│   ├── config.toml            # Teal medical theme configuration
+│   └── secrets.toml.example   # Placeholder secrets template (copy to secrets.toml locally)
+├── app.py                     # Streamlit entrypoint (Sign In, Self-Registration, role navigation)
+├── api_client.py              # Service facade keeping clean session management & APIError mapping
+├── ui_helpers.py              # Auth guards, DB init trigger, theme CSS, flash notifications
 ├── core/
-│   ├── database.py         # Cached SQLite engine, SessionLocal, Base, max-suffix prefixed ID generator
-│   ├── models.py           # SQLAlchemy ORM models
-│   ├── validators.py       # Pydantic v2 input schemas & validation rules
-│   ├── auth.py             # bcrypt hashing, session validation, role checks, ServiceError
-│   ├── seed.py             # Initial users, 18 tests, 2 patients, 1 doctor, 5 orders & invoices
-│   ├── pdf.py              # ReportLab lab report and invoice PDF generators
-│   ├── audit.py            # Append-only audit logger
-│   ├── order_flow.py       # Enforced order status transition table
-│   └── services/           # auth, patients, tests, doctors, orders, samples, results, billing, dashboard, portal, users, audit
-├── pages/                  # 1_Patients .. 15_Audit_Log (multipage UI)
+│   ├── database.py            # Cached Postgres engine, SessionLocal, Base, concurrent prefixed ID generator
+│   ├── models.py              # SQLAlchemy ORM models
+│   ├── validators.py          # Pydantic v2 input schemas & validation rules
+│   ├── auth.py                # bcrypt hashing, session validation, role checks, ServiceError
+│   ├── seed.py                # Initial users, 18 tests, 2 patients, 1 doctor, 5 orders & invoices
+│   ├── pdf.py                 # ReportLab lab report and invoice PDF generators
+│   ├── audit.py               # Append-only audit logger
+│   ├── order_flow.py          # Enforced order status transition table
+│   └── services/              # auth, patients, tests, doctors, orders, samples, results, billing, dashboard, portal, users, audit
+├── pages/                     # 1_Patients .. 15_Audit_Log (multipage UI)
+├── scripts/
+│   └── migrate_sqlite_to_postgres.py  # One-time migration utility from an old SQLite DB to Neon Postgres
 ├── .gitignore
 ├── requirements.txt
 └── README.md
@@ -45,47 +48,44 @@ lab-management/
 
 ---
 
-## Running Locally
+## Neon PostgreSQL Setup & Running Locally
 
-**Prerequisites**: Python 3.10 or higher.
+**Prerequisites**: Python 3.10 or higher and a free **Neon** PostgreSQL project ([neon.tech](https://neon.tech)).
 
 1. Navigate to the project root:
    ```bash
    cd lab-management
    ```
-2. (Optional) Create and activate a virtual environment:
+2. Create and activate a virtual environment, then install dependencies:
    ```bash
-   python -m venv .venv
-   # Windows PowerShell:
-   .venv\Scripts\Activate.ps1
-   # Linux/macOS:
-   source .venv/bin/activate
+   python -m venv venv
+   .\venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
-3. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
+3. Configure your Neon connection string using **either**:
+   - Copy `.streamlit/secrets.toml.example` to `.streamlit/secrets.toml` and paste your Neon `DATABASE_URL` (and optional `DATABASE_URL_DIRECT`). Never commit `.streamlit/secrets.toml`.
+   - **Or** set `DATABASE_URL` as an environment variable before launching Streamlit.
 4. Launch the Streamlit application:
-   ```bash
-   streamlit run app.py
+   ```powershell
+   .\venv\Scripts\python.exe -m streamlit run app.py
    ```
    - Open `http://localhost:8501` in your browser.
-   - On first startup, `lab_management.db` is created and seeded automatically (if schema changes occur later, delete `lab_management.db` so it is recreated and reseeded cleanly).
+   - On first startup against an empty database, SQLAlchemy creates all tables (`create_all`) and seeds the demo records once automatically.
 
 ---
 
 ## Deploying to Streamlit Community Cloud
 
-1. Push the repository to GitHub (ensure `venv/`, `__pycache__/`, `*.db`, and `.streamlit/secrets.toml` are not committed).
+1. Push the repository to GitHub (confirm `venv/`, `.venv/`, `__pycache__/`, `*.db`, and `.streamlit/secrets.toml` are ignored and untracked).
 2. Sign in at [share.streamlit.io](https://share.streamlit.io) and click **New app**.
-3. Select your repository, branch, and set **Main file path** to `app.py`.
-4. Click **Deploy** (dependencies are installed automatically from root `requirements.txt`, and `.streamlit/config.toml` applies the teal theme).
-
-> **Ephemeral SQLite Notice**: On Streamlit Community Cloud, container storage is ephemeral. The SQLite file (`lab_management.db`) is automatically recreated and re-seeded with the initial demo data whenever the app restarts or wakes up from sleep.
+3. Select your repository and branch, and set **Main file path** to `app.py`.
+4. Open **Settings -> Secrets** and add your Neon connection string (`DATABASE_URL = "postgresql://..."`, plus optional `DATABASE_URL_DIRECT`).
+5. Click **Deploy** (dependencies install from root `requirements.txt`, and `.streamlit/config.toml` applies the teal theme).
 
 ---
 
 ## Default Demo Credentials & Self-Registration
+
+> **Security Note**: Before making a deployed instance public, sign in as **Admin** (`User Management`) and change the seeded default passwords (`admin123`, `tech123`, `doctor123`, `soumi0209`, `singh1204`) or deactivate demo accounts.
 
 | Role | Name | Username | Password | Scope |
 | :--- | :--- | :--- | :--- | :--- |
@@ -106,7 +106,7 @@ lab-management/
 | SRS ID | Module / Feature | Implemented File(s) | Key Validations & Error Cases Handled |
 | :--- | :--- | :--- | :--- |
 | **FR-0** | Role-Based Authentication & User Management | `core/services/auth.py`, `core/services/users.py`, `core/auth.py`, `app.py`, `pages/14_User_Management.py` | bcrypt verification, session state user storage, RBAC checks (401/403), staff account creation, active/inactive toggle, last-Admin/self protection, password reset |
-| **FR-1** | Patient Management | `core/services/patients.py`, `pages/1_Patients.py` | Auto `PAT-XXXX` ID, search by ID/name/phone, walk-in registration (Admin/Tech), 10-digit phone validation |
+| **FR-1** | Patient Management | `core/services/patients.py`, `pages/1_Patients.py` | Concurrent-safe auto `PAT-XXXX` ID, search by ID/name/phone, walk-in registration (Admin/Tech), 10-digit phone validation |
 | **FR-2** | Test Catalog Management | `core/services/tests.py`, `pages/2_Test_Catalog.py` | Admin-only writes, auto `TST-XXXX`, duplicate test name (409), `ref_min < ref_max`, safe delete check |
 | **FR-3** | Test Order Management | `core/services/orders.py`, `core/order_flow.py`, `pages/3_Orders.py` | Auto `ORD-XXXX`, optional referring doctor, multi-select tests, auto total cost & auto-created invoice, enforced state transitions |
 | **FR-4** | Sample Management | `core/services/samples.py`, `pages/4_Samples.py` | Auto `SMP-XXXX`, updates order status to `Sample Collected`, missing details, blocks cancelled/finished orders |

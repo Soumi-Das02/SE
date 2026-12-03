@@ -94,61 +94,65 @@ def create_order_with_invoice(
         raise ServiceError(404, f"Invalid test ID(s): {', '.join(missing)}")
 
     total_cost = round(sum(found_map[tid].price for tid in test_ids), 2)
-    order_id = generate_prefixed_id(db, OrderMaster, OrderMaster.order_id, "ORD")
-    now = datetime.now()
+    try:
+        order_id = generate_prefixed_id(db, OrderMaster, OrderMaster.order_id, "ORD")
+        now = datetime.now()
 
-    order = OrderMaster(
-        order_id=order_id,
-        patient_id=patient.patient_id,
-        doctor_id=cleaned_doctor_id,
-        order_date=now,
-        total_cost=total_cost,
-        status="Ordered",
-        collection_type=collection_type,
-        preferred_date=preferred_date,
-        preferred_slot=preferred_slot,
-        booked_by=booked_by,
-    )
-    db.add(order)
-    db.flush()
-
-    for tid in test_ids:
-        db.add(OrderItems(order_id=order_id, test_id=tid))
-
-    invoice_id = generate_prefixed_id(db, BillingMaster, BillingMaster.invoice_id, "INV")
-    db.add(
-        BillingMaster(
-            invoice_id=invoice_id,
+        order = OrderMaster(
             order_id=order_id,
-            amount=total_cost,
-            amount_paid=0.0,
-            payment_mode=None,
-            payment_status="Unpaid",
-            invoice_date=now,
+            patient_id=patient.patient_id,
+            doctor_id=cleaned_doctor_id,
+            order_date=now,
+            total_cost=total_cost,
+            status="Ordered",
+            collection_type=collection_type,
+            preferred_date=preferred_date,
+            preferred_slot=preferred_slot,
+            booked_by=booked_by,
         )
-    )
+        db.add(order)
+        db.flush()
 
-    log_action(
-        db,
-        actor_user,
-        "ORDER_CREATED",
-        entity_type="Order",
-        entity_id=order_id,
-        details=f"Total {total_cost:.2f}, {len(test_ids)} test(s), booked by {booked_by}.",
-        success=True,
-    )
-    log_action(
-        db,
-        actor_user,
-        "INVOICE_CREATED",
-        entity_type="Invoice",
-        entity_id=invoice_id,
-        details=f"Auto-generated invoice for order {order_id}, amount {total_cost:.2f}.",
-        success=True,
-    )
+        for tid in test_ids:
+            db.add(OrderItems(order_id=order_id, test_id=tid))
 
-    db.commit()
-    return _order_query(db).filter(OrderMaster.order_id == order_id).first()
+        invoice_id = generate_prefixed_id(db, BillingMaster, BillingMaster.invoice_id, "INV")
+        db.add(
+            BillingMaster(
+                invoice_id=invoice_id,
+                order_id=order_id,
+                amount=total_cost,
+                amount_paid=0.0,
+                payment_mode=None,
+                payment_status="Unpaid",
+                invoice_date=now,
+            )
+        )
+
+        log_action(
+            db,
+            actor_user,
+            "ORDER_CREATED",
+            entity_type="Order",
+            entity_id=order_id,
+            details=f"Total {total_cost:.2f}, {len(test_ids)} test(s), booked by {booked_by}.",
+            success=True,
+        )
+        log_action(
+            db,
+            actor_user,
+            "INVOICE_CREATED",
+            entity_type="Invoice",
+            entity_id=invoice_id,
+            details=f"Auto-generated invoice for order {order_id}, amount {total_cost:.2f}.",
+            success=True,
+        )
+
+        db.commit()
+        return _order_query(db).filter(OrderMaster.order_id == order_id).first()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def list_orders(

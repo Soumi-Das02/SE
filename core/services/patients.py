@@ -54,28 +54,32 @@ def create_patient(db: Session, current_user: Any, payload: Dict[str, Any]) -> D
     actor = require_roles(db, current_user, "Admin", "Lab Technician", target="patients:create")
     validated = validate_model(PatientCreate, payload)
 
-    patient_id = generate_prefixed_id(db, PatientMaster, PatientMaster.patient_id, "PAT")
-    patient = PatientMaster(
-        patient_id=patient_id,
-        name=validated.name,
-        age=validated.age,
-        gender=validated.gender,
-        phone=validated.phone,
-        address=validated.address,
-    )
-    db.add(patient)
-    log_action(
-        db,
-        actor,
-        "PATIENT_CREATED",
-        entity_type="Patient",
-        entity_id=patient_id,
-        details=f"Created patient '{patient.name}'.",
-        success=True,
-    )
-    db.commit()
-    db.refresh(patient)
-    return serialize_patient(patient)
+    try:
+        patient_id = generate_prefixed_id(db, PatientMaster, PatientMaster.patient_id, "PAT")
+        patient = PatientMaster(
+            patient_id=patient_id,
+            name=validated.name,
+            age=validated.age,
+            gender=validated.gender,
+            phone=validated.phone,
+            address=validated.address,
+        )
+        db.add(patient)
+        log_action(
+            db,
+            actor,
+            "PATIENT_CREATED",
+            entity_type="Patient",
+            entity_id=patient_id,
+            details=f"Created patient '{patient.name}'.",
+            success=True,
+        )
+        db.commit()
+        db.refresh(patient)
+        return serialize_patient(patient)
+    except Exception:
+        db.rollback()
+        raise
 
 
 def update_patient(

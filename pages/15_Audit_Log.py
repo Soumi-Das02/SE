@@ -3,7 +3,7 @@ import math
 import pandas as pd
 import streamlit as st
 
-from api_client import APIError, export_audit_csv, get_audit_logs
+from api_client import APIError, export_audit_csv, get_audit_logs, page_session
 from ui_helpers import render_page_header, require_auth
 
 token, current_user = require_auth(["Admin"])
@@ -94,49 +94,50 @@ with p2:
 
 offset = (int(page_num) - 1) * int(page_size)
 
-try:
-    data = get_audit_logs(
-        token,
-        start_date=start_dt,
-        end_date=end_dt,
-        username=username_q,
-        action=action_filter,
-        entity_type=entity_filter,
-        success=success_param,
-        limit=int(page_size),
-        offset=offset,
-    )
-except APIError as err:
-    st.error(err.message)
-    st.stop()
+with page_session():
+    try:
+        data = get_audit_logs(
+            token,
+            start_date=start_dt,
+            end_date=end_dt,
+            username=username_q,
+            action=action_filter,
+            entity_type=entity_filter,
+            success=success_param,
+            limit=int(page_size),
+            offset=offset,
+        )
+    except APIError as err:
+        st.error(err.message)
+        st.stop()
 
-total = data.get("total", 0)
-items = data.get("items", [])
+    total = data.get("total", 0)
+    items = data.get("items", [])
 
-with p3:
-    st.write("")
-    st.write("")
-    if total > 0:
-        try:
-            csv_bytes = export_audit_csv(
-                token,
-                start_date=start_dt,
-                end_date=end_dt,
-                username=username_q,
-                action=action_filter,
-                entity_type=entity_filter,
-                success=success_param,
-            )
-            st.download_button(
-                label="Download CSV",
-                data=csv_bytes,
-                file_name="audit_log.csv",
-                mime="text/csv",
-                type="primary",
-                width="stretch",
-            )
-        except APIError as err:
-            st.error(err.message)
+    with p3:
+        st.write("")
+        st.write("")
+        if total > 0:
+            try:
+                csv_bytes = export_audit_csv(
+                    token,
+                    start_date=start_dt,
+                    end_date=end_dt,
+                    username=username_q,
+                    action=action_filter,
+                    entity_type=entity_filter,
+                    success=success_param,
+                )
+                st.download_button(
+                    label="Download CSV",
+                    data=csv_bytes,
+                    file_name="audit_log.csv",
+                    mime="text/csv",
+                    type="primary",
+                    width="stretch",
+                )
+            except APIError as err:
+                st.error(err.message)
 
 if total == 0:
     st.info("No audit entries match the selected filters.")

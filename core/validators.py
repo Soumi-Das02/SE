@@ -42,10 +42,12 @@ def validate_model(schema_cls: Type[TModel], data: dict) -> TModel:
         raise ServiceError(422, "; ".join(messages) if messages else "Validation error")
 
 
-def _clean_non_empty(value: str, field_name: str) -> str:
+def _clean_non_empty(value: str, field_name: str, max_length: Optional[int] = None) -> str:
     cleaned = value.strip()
     if not cleaned:
         raise ValueError(f"{field_name} cannot be empty.")
+    if max_length is not None and len(cleaned) > max_length:
+        raise ValueError(f"{field_name} must be at most {max_length} characters.")
     return cleaned
 
 
@@ -98,7 +100,7 @@ class RegisterRequest(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v: str) -> str:
-        return _clean_non_empty(v, "Full name")
+        return _clean_non_empty(v, "Full name", max_length=100)
 
     @field_validator("username")
     @classmethod
@@ -118,7 +120,7 @@ class RegisterRequest(BaseModel):
     @field_validator("address")
     @classmethod
     def validate_address(cls, v: str) -> str:
-        return _clean_non_empty(v, "Address")
+        return _clean_non_empty(v, "Address", max_length=255)
 
     @model_validator(mode="after")
     def validate_passwords_match(self):
@@ -138,7 +140,7 @@ class StaffUserCreate(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v: str) -> str:
-        return _clean_non_empty(v, "Full name")
+        return _clean_non_empty(v, "Full name", max_length=100)
 
     @field_validator("username")
     @classmethod
@@ -181,7 +183,7 @@ class PatientBase(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v: str) -> str:
-        return _clean_non_empty(v, "Patient name")
+        return _clean_non_empty(v, "Patient name", max_length=100)
 
     @field_validator("phone")
     @classmethod
@@ -191,7 +193,7 @@ class PatientBase(BaseModel):
     @field_validator("address")
     @classmethod
     def validate_address(cls, v: str) -> str:
-        return _clean_non_empty(v, "Address")
+        return _clean_non_empty(v, "Address", max_length=255)
 
 
 class PatientCreate(PatientBase):
@@ -212,12 +214,12 @@ class DoctorBase(BaseModel):
     @field_validator("name")
     @classmethod
     def validate_name(cls, v: str) -> str:
-        return _clean_non_empty(v, "Doctor name")
+        return _clean_non_empty(v, "Doctor name", max_length=100)
 
     @field_validator("specialization")
     @classmethod
     def validate_spec(cls, v: str) -> str:
-        return _clean_non_empty(v, "Specialization")
+        return _clean_non_empty(v, "Specialization", max_length=100)
 
     @field_validator("phone")
     @classmethod
@@ -246,17 +248,17 @@ class TestBase(BaseModel):
     @field_validator("test_name")
     @classmethod
     def validate_test_name(cls, v: str) -> str:
-        return _clean_non_empty(v, "Test name")
+        return _clean_non_empty(v, "Test name", max_length=120)
 
     @field_validator("sample_type")
     @classmethod
     def validate_sample_type(cls, v: str) -> str:
-        return _clean_non_empty(v, "Sample type")
+        return _clean_non_empty(v, "Sample type", max_length=50)
 
     @field_validator("unit")
     @classmethod
     def validate_unit(cls, v: str) -> str:
-        return _clean_non_empty(v, "Unit")
+        return _clean_non_empty(v, "Unit", max_length=30)
 
     @model_validator(mode="after")
     def validate_range(self):

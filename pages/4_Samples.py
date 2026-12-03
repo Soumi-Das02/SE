@@ -2,7 +2,7 @@ from datetime import datetime
 import pandas as pd
 import streamlit as st
 
-from api_client import APIError, create_sample, get_orders, get_samples
+from api_client import APIError, create_sample, get_orders, get_samples, page_session
 from ui_helpers import render_page_header, require_auth, set_flash, show_flash
 
 token, user = require_auth(["Admin", "Lab Technician"])
@@ -10,12 +10,13 @@ token, user = require_auth(["Admin", "Lab Technician"])
 render_page_header("Sample Collection & Tracking")
 show_flash("samples")
 
-try:
-    orders = get_orders(token)
-    samples = get_samples(token)
-except APIError as err:
-    st.error(err.message)
-    orders, samples = [], []
+with page_session():
+    try:
+        orders = get_orders(token)
+        samples = get_samples(token)
+    except APIError as err:
+        st.error(err.message)
+        orders, samples = [], []
 
 st.subheader("Record Sample Collection")
 
